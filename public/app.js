@@ -329,10 +329,12 @@ async function applyServerPayload(payload) {
 }
 
 function configureAuthInputsForBackend() {
+  const googleWrap = document.getElementById('google-auth-wrap');
   const label = document.getElementById('auth-identity-label');
   const input = document.getElementById('auth-username');
   const passInput = document.getElementById('auth-password');
   if (cloud) {
+    if (googleWrap) googleWrap.hidden = false;
     label.textContent = 'Email address';
     input.type = 'email';
     input.placeholder = 'e.g. maya@example.com';
@@ -341,6 +343,7 @@ function configureAuthInputsForBackend() {
     passInput.minLength = 6;
     passInput.placeholder = 'At least 6 characters';
   } else {
+    if (googleWrap) googleWrap.hidden = true;
     label.textContent = 'Username';
     input.type = 'text';
     input.placeholder = 'e.g. maya_zine';
@@ -630,6 +633,23 @@ function wireEvents() {
   document.getElementById('tab-register-btn').addEventListener('click', () => openAuthModal('register'));
   document.getElementById('tab-login-btn').addEventListener('click', () => openAuthModal('login'));
 
+  document.getElementById('google-signin-btn')?.addEventListener('click', async () => {
+    const errEl = document.getElementById('auth-error');
+    errEl.hidden = true;
+    if (!cloud) {
+      errEl.textContent = 'Google Sign-In requires Supabase configuration.';
+      errEl.hidden = false;
+      return;
+    }
+    try {
+      saveGuestDeck(state);
+      await cloud.signInWithGoogle();
+    } catch (err) {
+      errEl.textContent = err.message || 'Could not start Google Sign-In.';
+      errEl.hidden = false;
+    }
+  });
+
   document.getElementById('auth-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const errEl = document.getElementById('auth-error');
@@ -768,6 +788,9 @@ async function init() {
       cloud = createCloudAdapter(cfg.supabaseUrl, cfg.supabaseKey);
       const sessionPayload = await cloud.getSessionData(state.journals);
       if (sessionPayload.authenticated) {
+        if (window.location.hash.includes('access_token') || window.location.search.includes('code=')) {
+          window.history.replaceState({}, document.title, window.location.pathname);
+        }
         await applyServerPayload(sessionPayload);
       }
       return;

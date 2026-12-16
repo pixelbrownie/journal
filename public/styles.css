@@ -1230,6 +1230,41 @@ textarea:disabled {
   margin-bottom: var(--space-4);
 }
 
+.google-auth-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.google-auth-wrap[hidden] {
+  display: none;
+}
+
+.btn-google {
+  background: var(--c-white);
+  color: var(--c-ink);
+  gap: var(--space-2);
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--c-ink);
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1 1 auto;
+  height: 2px;
+  background: var(--c-ink);
+}
+
 .auth-tab {
   border: var(--border-2);
   background: var(--c-paper);

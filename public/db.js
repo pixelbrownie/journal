@@ -7,6 +7,7 @@ export function createCloudAdapter(supabaseUrl, supabaseKey) {
     auth: {
       persistSession: true,
       autoRefreshToken: true,
+      detectSessionInUrl: true,
     },
   });
 
@@ -173,6 +174,22 @@ export function createCloudAdapter(supabaseUrl, supabaseKey) {
       });
       if (error) throw error;
       return loadAllData(data.user, fallbackSeedJournals);
+    },
+
+    async signInWithGoogle() {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: window.location.origin,
+        },
+      });
+      if (error) throw error;
+    },
+
+    onAuthChange(cb) {
+      return supabase.auth.onAuthStateChange((event, session) => {
+        cb(event, session);
+      });
     },
 
     async logout() {
