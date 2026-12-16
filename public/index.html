@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="A bold, tactile neo-brutalist digital journaling deck with 3D swipe physics, bespoke zine covers, and ruled/dotted spreads."
+    />
+    <title>INKZINE · Tactile Journal Stack</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Fraunces:opsz,wght@9..144,700;9..144,900&family=Homemade+Apple&family=Indie+Flower&family=JetBrains+Mono:wght@500;700&family=Kalam:wght@400;700&family=Patrick+Hand&family=Space+Grotesk:wght@500;700&family=Syne:wght@700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <!-- Subtle Acid Lime paper grain & scattered hand-drawn ambient doodles -->
+    <div class="ambient-layer" aria-hidden="true">
+      <div class="paper-grain"></div>
+      <svg class="doodle doodle-1" viewBox="0 0 120 120" fill="none">
+        <path
+          d="M12 62 C26 22, 46 98, 62 58 C78 18, 98 92, 110 52"
+          stroke="currentColor"
+          stroke-width="4"
+          stroke-linecap="round"
+        />
+      </svg>
+      <svg class="doodle doodle-2" viewBox="0 0 90 90" fill="none">
+        <path
+          d="M45 8 V82 M8 45 H82 M19 19 L71 71 M71 19 L19 71"
+          stroke="currentColor"
+          stroke-width="4.5"
+          stroke-linecap="round"
+        />
+      </svg>
+      <svg class="doodle doodle-3" viewBox="0 0 110 110" fill="none">
+        <path
+          d="M55 55 C55 44, 68 44, 68 55 C68 72, 40 72, 40 53 C40 28, 82 28, 82 57 C82 88, 26 88, 26 52"
+          stroke="currentColor"
+          stroke-width="4"
+          stroke-linecap="round"
+        />
+      </svg>
+      <svg class="doodle doodle-4" viewBox="0 0 100 100" fill="none">
+        <path
+          d="M14 78 L36 32 L54 66 L74 22 L88 54"
+          stroke="currentColor"
+          stroke-width="4.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+      <svg class="doodle doodle-5" viewBox="0 0 80 80" fill="none">
+        <circle cx="40" cy="40" r="24" stroke="currentColor" stroke-width="4" stroke-dasharray="9 8" />
+        <circle cx="40" cy="40" r="6" fill="currentColor" />
+      </svg>
+    </div>
+
+    <header class="topbar" aria-label="Main navigation">
+      <div class="topbar-inner">
+        <div class="topbar-left">
+          <button type="button" id="brand-wordmark-btn" class="brand-wordmark" aria-label="INKZINE home">
+            <span class="wordmark-text">INKZINE</span>
+            <span class="wordmark-tag">04</span>
+          </button>
+          <span id="save-pill" class="mono-pill" aria-live="polite">Local draft</span>
+        </div>
+
+        <nav class="topbar-actions" aria-label="Deck actions">
+          <button type="button" id="new-journal-btn" class="pill-btn pill-yellow">
+            + New Journal
+          </button>
+          <button type="button" id="grid-toggle-btn" class="pill-btn pill-periwinkle">
+            Grid View
+          </button>
+          <button type="button" id="auth-open-btn" class="pill-btn pill-lime">
+            Sign in
+          </button>
+          <div id="user-menu-wrap" class="user-menu-wrap" hidden>
+            <button
+              type="button"
+              id="user-menu-btn"
+              class="pill-btn pill-lime"
+              aria-expanded="false"
+              aria-haspopup="menu"
+            >
+              <span id="user-name-label">Reader</span>
+            </button>
+            <div id="user-dropdown" class="user-dropdown" role="menu" hidden>
+              <button type="button" class="dropdown-item" role="menuitem" id="menu-fonts-btn">
+                Handwriting &amp; fonts
+              </button>
+              <button type="button" class="dropdown-item" role="menuitem" id="menu-backup-btn">
+                Download backup (.json)
+              </button>
+              <hr class="dropdown-sep" />
+              <button type="button" class="dropdown-item dropdown-danger" role="menuitem" id="menu-logout-btn">
+                Sign out
+              </button>
+            </div>
+          </div>
+        </nav>
+      </div>
+    </header>
+
+    <main id="welcome-stage" class="welcome-stage">
+      <!-- 3D Layered Physical Stack View -->
+      <section id="stack-view" class="stack-view" aria-label="Journal stack">
+        <div class="deck-meta-row">
+          <span id="deck-counter" class="mono-badge">01 / 04</span>
+          <span class="mono-hint">Drag, flick, or use arrow keys. Click cover to open.</span>
+        </div>
+
+        <div id="journal-stack" class="journal-stack" role="region" aria-label="Interactive journal deck"></div>
+
+        <div class="deck-controls">
+          <button type="button" id="prev-card-btn" class="tactile-btn btn-prev">
+            [ ← Previous ]
+          </button>
+          <button type="button" id="open-active-btn" class="tactile-btn btn-open-now">
+            Open Book
+          </button>
+          <button type="button" id="next-card-btn" class="tactile-btn btn-next">
+            [ Swipe Next → ]
+          </button>
+        </div>
+      </section>
+
+      <!-- Flat Grid View Toggle -->
+      <section id="grid-view" class="grid-view" aria-label="All journals grid" hidden>
+        <div class="grid-header">
+          <h1 class="grid-heading">All Zine Covers</h1>
+          <span id="grid-count-label" class="mono-badge">4 journals</span>
+        </div>
+        <div id="journal-grid" class="journal-grid"></div>
+      </section>
+    </main>
+
+    <!-- 3D Book Opening Transition & Full Two-Page Spread -->
+    <section id="open-book-overlay" class="open-book-overlay" aria-label="Open journal spread" hidden>
+      <div class="spread-topbar">
+        <div class="spread-title-block">
+          <button type="button" id="close-book-btn" class="tactile-btn btn-close-book">
+            Close Book
+          </button>
+          <div class="spread-name-wrap">
+            <h2 id="open-book-title" class="spread-book-title">Morning Brain Dumps</h2>
+            <span id="open-book-save-state" class="mono-pill">Saved locally</span>
+          </div>
+        </div>
+
+        <div class="spread-tools">
+          <div class="segmented" role="group" aria-label="Paper texture">
+            <button type="button" id="paper-ruled-btn" class="seg-btn is-active">Ruled</button>
+            <button type="button" id="paper-dotted-btn" class="seg-btn">Dotted</button>
+          </div>
+          <button type="button" id="spread-fonts-btn" class="pill-btn pill-yellow">
+            Fonts &amp; Ink
+          </button>
+          <button type="button" id="spread-add-page-btn" class="pill-btn pill-periwinkle">
+            + Add Pages
+          </button>
+        </div>
+      </div>
+
+      <div id="guest-save-banner" class="guest-banner" hidden>
+        <span>Writing in guest mode. Sign in or create a user to save your stack permanently.</span>
+        <button type="button" id="banner-signin-btn" class="pill-btn pill-yellow">
+          Create User
+        </button>
+      </div>
+
+      <div class="book-shell-stage">
+        <div id="book-3d-wrap" class="book-3d-wrap">
+          <div id="book-flip-cover" class="book-flip-cover" aria-hidden="true"></div>
+
+          <div class="book-spread-frame">
+            <div class="book-pages-grid" id="book-pages-grid"></div>
+
+            <!-- Colorful Sticky-Note Section Tabs -->
+            <nav class="sticky-tabs" id="sticky-tabs" aria-label="Jump to spread">
+              <button type="button" class="sticky-tab tab-magenta" data-spread="0">p.1/2</button>
+              <button type="button" class="sticky-tab tab-yellow" data-spread="1">p.3/4</button>
+              <button type="button" class="sticky-tab tab-lime" data-spread="2">p.5/6</button>
+              <button type="button" class="sticky-tab tab-periwinkle" data-spread="3">p.7/8</button>
+              <button type="button" class="sticky-tab tab-tangerine" data-spread="4">p.9/10</button>
+            </nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="spread-bottom-nav">
+        <button type="button" id="prev-spread-btn" class="tactile-btn btn-prev">
+          [ ← Prev Spread ]
+        </button>
+        <span id="spread-range-label" class="mono-badge">Pages 1 to 2</span>
+        <button type="button" id="next-spread-btn" class="tactile-btn btn-next">
+          [ Next Spread → ]
+        </button>
+      </div>
+    </section>
+
+    <!-- + New Journal Modal -->
+    <dialog id="new-journal-modal" class="neo-modal" aria-labelledby="new-journal-title">
+      <div class="neo-modal-card">
+        <div class="neo-modal-head">
+          <h2 id="new-journal-title">Create New Zine Journal</h2>
+          <button type="button" class="modal-close" data-close-modal="new-journal-modal" aria-label="Close">×</button>
+        </div>
+        <form id="new-journal-form" class="neo-form">
+          <div class="neo-field">
+            <label for="nj-title">Journal title</label>
+            <input id="nj-title" type="text" placeholder="e.g. Late Night Zine" maxlength="64" required />
+          </div>
+          <div class="neo-field">
+            <label for="nj-subtitle">Subtitle</label>
+            <input id="nj-subtitle" type="text" placeholder="e.g. Collage, lyrics &amp; thoughts" maxlength="80" />
+          </div>
+          <div class="neo-field">
+            <label>Color-blocking cover pairing</label>
+            <div class="theme-picker-row" id="nj-theme-row">
+              <button type="button" class="theme-chip chip-magenta is-active" data-theme="magenta">Magenta / Yellow</button>
+              <button type="button" class="theme-chip chip-periwinkle" data-theme="periwinkle">Cobalt / Lime</button>
+              <button type="button" class="theme-chip chip-yellow" data-theme="yellow">Yellow / Cobalt</button>
+              <button type="button" class="theme-chip chip-tangerine" data-theme="tangerine">Tangerine / Yellow</button>
+            </div>
+          </div>
+          <div class="neo-field">
+            <label>Paper interior</label>
+            <div class="segmented" id="nj-paper-row">
+              <button type="button" class="seg-btn is-active" data-paper="ruled">Ruled lines</button>
+              <button type="button" class="seg-btn" data-paper="dotted">Dotted grid</button>
+            </div>
+          </div>
+          <button type="submit" class="tactile-btn btn-next btn-block">Add to Stack</button>
+        </form>
+      </div>
+    </dialog>
+
+    <!-- Fonts & Ink Studio Modal -->
+    <dialog id="font-modal" class="neo-modal" aria-labelledby="font-modal-title">
+      <div class="neo-modal-card neo-modal-wide">
+        <div class="neo-modal-head">
+          <h2 id="font-modal-title">Handwriting Fonts &amp; Ink</h2>
+          <button type="button" class="modal-close" data-close-modal="font-modal" aria-label="Close">×</button>
+        </div>
+
+        <div class="font-preview-box">
+          <p id="font-live-preview" class="font-live-preview">
+            Dear zine, keep every electric thought sharp and handwritten.
+          </p>
+        </div>
+
+        <div class="studio-block">
+          <h3>Ink &amp; Size</h3>
+          <div class="ink-row">
+            <div class="ink-swatches" id="ink-swatches">
+              <button type="button" class="ink-swatch is-active" data-color="#141414" aria-label="Jet Ink"></button>
+              <button type="button" class="ink-swatch" data-color="#575ff7" aria-label="Electric Cobalt"></button>
+              <button type="button" class="ink-swatch" data-color="#f51876" aria-label="Electric Magenta"></button>
+              <button type="button" class="ink-swatch" data-color="#ff8326" aria-label="Vibrant Tangerine"></button>
+            </div>
+            <div class="segmented" id="font-size-group">
+              <button type="button" class="seg-btn" data-size="sm">Fine</button>
+              <button type="button" class="seg-btn is-active" data-size="md">Natural</button>
+              <button type="button" class="seg-btn" data-size="lg">Chunky</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="studio-block">
+          <h3>Organic Handwriting Fonts</h3>
+          <div id="builtin-font-grid" class="font-grid"></div>
+        </div>
+
+        <div class="studio-block">
+          <h3>Upload Your Own Font (.ttf, .otf, .woff, .woff2)</h3>
+          <div class="upload-row">
+            <input type="text" id="custom-font-name" placeholder="Font name (e.g. My Zine Script)" maxlength="48" />
+            <label class="pill-btn pill-yellow upload-label">
+              Upload Font
+              <input type="file" id="custom-font-file" accept=".ttf,.otf,.woff,.woff2" hidden />
+            </label>
+          </div>
+          <p id="font-upload-status" class="mono-note" hidden></p>
+          <div id="custom-font-grid" class="font-grid"></div>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- User Auth Modal -->
+    <dialog id="auth-modal" class="neo-modal" aria-labelledby="auth-modal-title">
+      <div class="neo-modal-card">
+        <div class="neo-modal-head">
+          <h2 id="auth-modal-title">Your Journal Account</h2>
+          <button type="button" class="modal-close" data-close-modal="auth-modal" aria-label="Close">×</button>
+        </div>
+
+        <div class="auth-tabs" role="tablist">
+          <button type="button" id="tab-register-btn" class="auth-tab is-active" role="tab" aria-selected="true">
+            Create user
+          </button>
+          <button type="button" id="tab-login-btn" class="auth-tab" role="tab" aria-selected="false">
+            Sign in
+          </button>
+        </div>
+
+        <form id="auth-form" class="neo-form">
+          <div id="register-name-field" class="neo-field">
+            <label for="auth-display-name">Your name</label>
+            <input id="auth-display-name" type="text" placeholder="e.g. Maya" maxlength="40" autocomplete="name" />
+          </div>
+          <div class="neo-field">
+            <label for="auth-username">Username</label>
+            <input id="auth-username" type="text" placeholder="e.g. maya_zine" required minlength="3" maxlength="28" autocomplete="username" />
+          </div>
+          <div class="neo-field">
+            <label for="auth-password">Password</label>
+            <input id="auth-password" type="password" placeholder="At least 4 characters" required minlength="4" maxlength="128" autocomplete="current-password" />
+          </div>
+          <p id="auth-error" class="form-error" hidden></p>
+          <p class="mono-note">All journals, stickers, pages, and custom fonts save to SQLite on disk.</p>
+          <button type="submit" id="auth-submit-btn" class="tactile-btn btn-next btn-block">
+            Create user &amp; save stack
+          </button>
+        </form>
+      </div>
+    </dialog>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
