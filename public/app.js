@@ -1,3 +1,4 @@
+import { createCloudAdapter } from './db.js';
 import { createDeckController } from './deck.js';
 import {
   applyTypographyTokens,
@@ -118,6 +119,7 @@ const state = {
 };
 
 let authMode = 'register';
+let cloud = null;
 const pendingTimers = new Map();
 
 const savePill = document.getElementById('save-pill');
@@ -150,9 +152,9 @@ function syncAuthUI() {
   if (state.authenticated && state.user) {
     authOpenBtn.hidden = true;
     userMenuWrap.hidden = false;
-    userNameLabel.textContent = state.user.displayName || state.user.username;
+    userNameLabel.textContent = state.user.displayName || state.user.email || state.user.username;
     guestBanner.hidden = true;
-    setSaveStatus('Saved to account');
+    setSaveStatus(cloud ? 'Synced to Supabase' : 'Saved to account');
   } else {
     authOpenBtn.hidden = false;
     userMenuWrap.hidden = true;
@@ -185,21 +187,25 @@ function persistJournalMeta(journal) {
   }
 
   setSaveStatus('Saving...');
-  apiJson(`/api/journals/${journal.id}`, {
-    method: 'PUT',
-    body: JSON.stringify({
-      title: journal.title,
-      subtitle: journal.subtitle,
-      themeId: journal.themeId,
-      motif: journal.motif,
-      paperStyle: journal.paperStyle,
-      activeFont: journal.activeFont,
-      inkColor: journal.inkColor,
-      fontSize: journal.fontSize,
-      stickers: journal.stickers,
-    }),
-  })
-    .then(() => setSaveStatus('Saved'))
+  const promise = cloud
+    ? cloud.updateJournalMeta(journal)
+    : apiJson(`/api/journals/${journal.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          title: journal.title,
+          subtitle: journal.subtitle,
+          themeId: journal.themeId,
+          motif: journal.motif,
+          paperStyle: journal.paperStyle,
+          activeFont: journal.activeFont,
+          inkColor: journal.inkColor,
+          fontSize: journal.fontSize,
+          stickers: journal.stickers,
+        }),
+      });
+
+  promise
+    .then(() => setSaveStatus(cloud ? 'Synced' : 'Saved'))
     .catch(() => setSaveStatus('Save failed'));
 }
 
@@ -221,15 +227,19 @@ function persistPage(journal, pageNumber) {
   const timer = setTimeout(async () => {
     pendingTimers.delete(key);
     try {
-      await apiJson(`/api/journals/${journal.id}/pages/${pageNumber}`, {
-        method: 'PUT',
-        body: JSON.stringify({
-          title: page.title,
-          dateLabel: page.dateLabel,
-          content: page.content,
-        }),
-      });
-      setSaveStatus('Saved');
+      if (cloud) {
+        await cloud.upsertPage(journal.id, page);
+      } else {
+        await apiJson(`/api/journals/${journal.id}/pages/${pageNumber}`, {
+          method: 'PUT',
+          body: JSON.stringify({
+            title: page.title,
+            dateLabel: page.dateLabel,
+            content: page.content,
+          }),
+        });
+      }
+      setSaveStatus(cloud ? 'Synced' : 'Saved');
       deck.renderGrid();
     } catch {
       setSaveStatus('Save error');
@@ -266,6 +276,8 @@ const spread = createSpreadController({
 
     if (!state.authenticated || typeof journal.id !== 'number') {
       saveGuestDeck(state);
+    } else if (cloud) {
+      cloud.upsertPagesBatch(journal.id, added).catch(() => {});
     } else {
       apiJson(`/api/journals/${journal.id}/pages/batch`, {
         method: 'POST',
@@ -316,7 +328,31 @@ async function applyServerPayload(payload) {
   if (state.isBookOpen) spread.render();
 }
 
+function configureAuthInputsForBackend() {
+  const label = document.getElementById('auth-identity-label');
+  const input = document.getElementById('auth-username');
+  const passInput = document.getElementById('auth-password');
+  if (cloud) {
+    label.textContent = 'Email address';
+    input.type = 'email';
+    input.placeholder = 'e.g. maya@example.com';
+    input.autocomplete = 'email';
+    input.removeAttribute('minlength');
+    passInput.minLength = 6;
+    passInput.placeholder = 'At least 6 characters';
+  } else {
+    label.textContent = 'Username';
+    input.type = 'text';
+    input.placeholder = 'e.g. maya_zine';
+    input.autocomplete = 'username';
+    input.minLength = 3;
+    passInput.minLength = 4;
+    passInput.placeholder = 'At least 4 characters';
+  }
+}
+
 function openAuthModal(mode = 'register') {
+  configureAuthInputsForBackend();
   authMode = mode;
   const isReg = mode === 'register';
   document.getElementById('tab-register-btn').classList.toggle('is-active', isReg);
@@ -366,18 +402,28 @@ function openFontModal() {
 
       if (state.authenticated) {
         try {
-          const res = await apiJson('/api/fonts', {
-            method: 'POST',
-            body: JSON.stringify({
-              fileName: file.name,
-              displayName,
-              mimeType: file.type,
-              fontDataBase64: dataUrl,
-            }),
-          });
-          await registerCustomFont(res.font);
-          state.customFonts.unshift(res.font);
-          journal.activeFont = res.font.familyName;
+          const uploadedFont = cloud
+            ? await cloud.uploadFont({
+                fileName: file.name,
+                displayName,
+                mimeType: file.type,
+                dataUrl,
+              })
+            : (
+                await apiJson('/api/fonts', {
+                  method: 'POST',
+                  body: JSON.stringify({
+                    fileName: file.name,
+                    displayName,
+                    mimeType: file.type,
+                    fontDataBase64: dataUrl,
+                  }),
+                })
+              ).font;
+
+          await registerCustomFont(uploadedFont);
+          state.customFonts.unshift(uploadedFont);
+          journal.activeFont = uploadedFont.familyName;
           persistJournalMeta(journal);
           statusEl.textContent = `Uploaded "${displayName}" to your account.`;
           openFontModal();
@@ -399,13 +445,17 @@ function openFontModal() {
         journal.activeFont = familyName;
         saveGuestDeck(state);
         applyTypographyTokens(journal, state.customFonts);
-        statusEl.textContent = `Loaded "${displayName}" locally. Create a user to save it permanently.`;
+        statusEl.textContent = `Loaded "${displayName}" locally. Sign in to save it permanently.`;
         openFontModal();
       }
     },
     async onDeleteFont(font) {
       if (state.authenticated && typeof font.id === 'number') {
-        await apiJson(`/api/fonts/${font.id}`, { method: 'DELETE' }).catch(() => {});
+        if (cloud) {
+          await cloud.deleteFont(font.id).catch(() => {});
+        } else {
+          await apiJson(`/api/fonts/${font.id}`, { method: 'DELETE' }).catch(() => {});
+        }
       }
       state.customFonts = state.customFonts.filter((f) => f.familyName !== font.familyName);
       if (journal.activeFont === font.familyName) {
@@ -427,6 +477,23 @@ function toggleGridView(forceGrid) {
   gridView.hidden = !state.isGridView;
   gridToggleBtn.textContent = state.isGridView ? 'Stack View' : 'Grid View';
   if (state.isGridView) deck.renderGrid();
+}
+
+function downloadJsonBackup() {
+  const payload = {
+    exportedAt: new Date().toISOString(),
+    version: 2,
+    user: state.user,
+    journals: state.journals,
+    customFonts: state.customFonts,
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'inkzine-journals-backup.json';
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
 function wireEvents() {
@@ -468,6 +535,8 @@ function wireEvents() {
     journal.pages.push(...added);
     if (!state.authenticated || typeof journal.id !== 'number') {
       saveGuestDeck(state);
+    } else if (cloud) {
+      cloud.upsertPagesBatch(journal.id, added).catch(() => {});
     } else {
       apiJson(`/api/journals/${journal.id}/pages/batch`, {
         method: 'POST',
@@ -520,33 +589,33 @@ function wireEvents() {
       tangerine: 'travel',
     };
 
+    const newJournal = {
+      id: `local-${Date.now()}`,
+      title,
+      subtitle,
+      themeId,
+      motif: motifMap[themeId] || 'sparks',
+      paperStyle,
+      activeFont: 'Caveat',
+      inkColor: '#141414',
+      fontSize: 'md',
+      stickers: ['NEW', '2026'],
+      pages: makeBlankPages(6),
+    };
+
     if (state.authenticated) {
-      const res = await apiJson('/api/journals', {
-        method: 'POST',
-        body: JSON.stringify({
-          title,
-          subtitle,
-          themeId,
-          motif: motifMap[themeId] || 'sparks',
-          paperStyle,
-          stickers: ['NEW', '2026'],
-        }),
-      });
-      state.journals.unshift(res.journal);
+      if (cloud) {
+        const saved = await cloud.createJournal(newJournal, state.journals.length);
+        state.journals.unshift(saved);
+      } else {
+        const res = await apiJson('/api/journals', {
+          method: 'POST',
+          body: JSON.stringify(newJournal),
+        });
+        state.journals.unshift(res.journal);
+      }
     } else {
-      state.journals.unshift({
-        id: `local-${Date.now()}`,
-        title,
-        subtitle,
-        themeId,
-        motif: motifMap[themeId] || 'sparks',
-        paperStyle,
-        activeFont: 'Caveat',
-        inkColor: '#141414',
-        fontSize: 'md',
-        stickers: ['NEW', '2026'],
-        pages: makeBlankPages(6),
-      });
+      state.journals.unshift(newJournal);
       saveGuestDeck(state);
     }
 
@@ -566,17 +635,38 @@ function wireEvents() {
     const errEl = document.getElementById('auth-error');
     errEl.hidden = true;
 
-    const username = document.getElementById('auth-username').value.trim();
+    const identifier = document.getElementById('auth-username').value.trim();
     const password = document.getElementById('auth-password').value;
     const displayName = document.getElementById('auth-display-name').value.trim();
 
     try {
       let payload;
-      if (authMode === 'register') {
+      if (cloud) {
+        if (authMode === 'register') {
+          const res = await cloud.register({
+            email: identifier,
+            password,
+            displayName,
+            draftJournals: state.journals,
+          });
+          if (res.needsEmailConfirmation) {
+            errEl.textContent = res.message;
+            errEl.hidden = false;
+            return;
+          }
+          payload = res;
+        } else {
+          payload = await cloud.login({
+            email: identifier,
+            password,
+            fallbackSeedJournals: state.journals,
+          });
+        }
+      } else if (authMode === 'register') {
         payload = await apiJson('/api/auth/register', {
           method: 'POST',
           body: JSON.stringify({
-            username,
+            username: identifier,
             displayName,
             password,
             draftJournals: state.journals,
@@ -585,9 +675,10 @@ function wireEvents() {
       } else {
         payload = await apiJson('/api/auth/login', {
           method: 'POST',
-          body: JSON.stringify({ username, password }),
+          body: JSON.stringify({ username: identifier, password }),
         });
       }
+
       authModal.close();
       await applyServerPayload(payload);
     } catch (err) {
@@ -611,11 +702,19 @@ function wireEvents() {
 
   document.getElementById('menu-backup-btn').addEventListener('click', () => {
     userDropdown.hidden = true;
-    window.location.href = '/api/backup';
+    if (cloud) {
+      downloadJsonBackup();
+    } else {
+      window.location.href = '/api/backup';
+    }
   });
 
   document.getElementById('menu-logout-btn').addEventListener('click', async () => {
-    await apiJson('/api/auth/logout', { method: 'POST' }).catch(() => {});
+    if (cloud) {
+      await cloud.logout().catch(() => {});
+    } else {
+      await apiJson('/api/auth/logout', { method: 'POST' }).catch(() => {});
+    }
     state.authenticated = false;
     state.user = null;
     state.journals = createDefaultJournals();
@@ -633,7 +732,6 @@ function wireEvents() {
     });
   });
 
-  // Keyboard arrow navigation for the stack
   document.addEventListener('keydown', (e) => {
     if (state.isBookOpen || state.isGridView) return;
     if (authModal.open || fontModal.open || newJournalModal.open) return;
@@ -665,12 +763,26 @@ async function init() {
   deck.renderStack();
 
   try {
+    const cfg = await apiJson('/api/config');
+    if (cfg.supabaseUrl && cfg.supabaseKey) {
+      cloud = createCloudAdapter(cfg.supabaseUrl, cfg.supabaseKey);
+      const sessionPayload = await cloud.getSessionData(state.journals);
+      if (sessionPayload.authenticated) {
+        await applyServerPayload(sessionPayload);
+      }
+      return;
+    }
+  } catch {
+    // Fall back to local SQLite backend if /api/config is unavailable
+  }
+
+  try {
     const me = await apiJson('/api/me');
     if (me.authenticated) {
       await applyServerPayload(me);
     }
   } catch {
-    // Keep guest deck if server check fails
+    // Keep guest deck
   }
 }
 

@@ -421,6 +421,13 @@ async function handleApi(req, res, urlObj) {
     return sendJson(res, 200, { ok: true });
   }
 
+  if (method === 'GET' && pathname === '/api/config') {
+    return sendJson(res, 200, {
+      supabaseUrl: process.env.SUPABASE_URL || '',
+      supabaseKey: process.env.SUPABASE_PUBLISHABLE_KEY || '',
+    });
+  }
+
   if (method === 'GET' && pathname === '/api/me') {
     const user = getAuthenticatedUser(req);
     if (!user) return sendJson(res, 200, { authenticated: false });
