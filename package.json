@@ -5,7 +5,7 @@
   "type": "module",
   "description": "An infinitely scrollable personal stationery desk and handwriting journal with user accounts and custom font uploads.",
   "scripts": {
-    "start": "node server.mjs",
-    "dev": "node --watch server.mjs"
+    "start": "node local-server.mjs",
+    "dev": "node --watch local-server.mjs"
   }
 }

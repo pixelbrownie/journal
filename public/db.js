@@ -1,7 +1,9 @@
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
-
 export function createCloudAdapter(supabaseUrl, supabaseKey) {
-  const supabase = createClient(supabaseUrl, supabaseKey, {
+  const supabaseLib = window.supabase;
+  if (!supabaseLib?.createClient) {
+    throw new Error('Supabase client library failed to load.');
+  }
+  const supabase = supabaseLib.createClient(supabaseUrl, supabaseKey, {
     auth: {
       persistSession: true,
       autoRefreshToken: true,
